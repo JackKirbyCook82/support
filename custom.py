@@ -7,7 +7,6 @@ Created on Tues Mar 18 2025
 
 """
 
-from inspect import isclass
 from typing import Iterable
 from dataclasses import dataclass
 from collections import OrderedDict
@@ -27,38 +26,17 @@ __license__ = "MIT License"
 
 class ValueTypeError(Exception): pass
 class ValueOrderError(Exception): pass
-class ValueMeta(type):
-    def __new__(mcs, name, bases, attrs, *args, valuetype=tuple(), **kwargs):
-        assert isinstance(valuetype, (list, tuple)) or isclass(valuetype)
-        cls = super(ValueMeta, mcs).__new__(mcs, name, bases, attrs, **kwargs)
-        return cls
-
-    def __init__(cls, name, bases, attrs, *args, valuetype=tuple(), **kwargs):
-        super(ValueMeta, cls).__init__(name, bases, attrs, **kwargs)
-        valuetype = valuetype if isinstance(valuetype, tuple) else tuple([valuetype])
-        valuetype = getattr(cls, "__valuetype__", tuple()) + valuetype
-        cls.__valuetype__ = valuetype
-
-    def __call__(cls, *arguments, **parameters):
-        assert bool(cls.valuetype)
-        if len(arguments) == 1 and not parameters and isinstance(arguments[0], Iterable):
-            values = tuple(arguments[0])
-            if not values: return None
-            arguments = (min(values), max(values))
-        instance = super(ValueMeta, cls).__call__(*arguments, **parameters)
-        if not isinstance(instance.minimum, cls.valuetype): raise ValueTypeError(type(instance.minimum))
-        if not isinstance(instance.maximum, cls.valuetype): raise ValueTypeError(type(instance.maximum))
-        if instance.minimum > instance.maximum: raise ValueTypeError()
-        return instance
-
-    @property
-    def valuetype(cls): return cls.__valuetype__
 
 
 @dataclass(frozen=True)
-class ValueRange(metaclass=ValueMeta):
+class ValueRange(object):
     minimum: Date | Datetime | Timedelta | float
     maximum: Date | Datetime | Timedelta | float
+
+    def __init_subclass__(cls, valuetype=tuple(), **kwargs):
+        valuetype = valuetype if isinstance(valuetype, tuple) else tuple([valuetype])
+        valuetype = getattr(cls, "__valuetype__", tuple()) + valuetype
+        cls.valuetype = valuetype
 
     def __iter__(self): return iter((self.minimum, self.maximum))
     def __bool__(self): return self.minimum < self.maximum
@@ -71,6 +49,19 @@ class ValueRange(metaclass=ValueMeta):
         minimum = min(self.minimum, other.minimum)
         maximum = max(self.maximum, other.maximum)
         return cls(minimum=minimum, maximum=maximum)
+
+    @classmethod
+    def create(cls, *arguments, **parameters):
+        assert bool(cls.valuetype)
+        if len(arguments) == 1 and not parameters and isinstance(arguments[0], Iterable):
+            values = tuple(arguments[0])
+            if not values: return None
+            arguments = (min(values), max(values))
+        instance = cls(*arguments, **parameters)
+        if not isinstance(instance.minimum, cls.valuetype): raise ValueTypeError(type(instance.minimum))
+        if not isinstance(instance.maximum, cls.valuetype): raise ValueTypeError(type(instance.maximum))
+        if instance.minimum > instance.maximum: raise ValueTypeError()
+        return instance
 
     @property
     def start(self): return self.minimum

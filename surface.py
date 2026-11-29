@@ -47,7 +47,7 @@ class Curve(ABC, metaclass=RegistryMeta):
         yaxis, zaxis = (yaxis[order], zaxis[order])
         assert not np.any(np.diff(yaxis) <= 0)
         curve = self.create(yaxis, zaxis, **kwargs)
-        boundary = NumberRange([yaxis.min(), yaxis.max()])
+        boundary = NumberRange.create([yaxis.min(), yaxis.max()])
         self.__boundary = boundary
         self.__curve = curve
 
@@ -113,8 +113,8 @@ class Surface(ABC, metaclass=RegistryMeta):
         return self.surface.ev(x, y, dx=0, dy=2)
 
     def boundary(self):
-        x = NumberRange([self.domain.x.min(), self.domain.x.max()])
-        y = NumberRange([self.domain.y.min(), self.domain.y.max()])
+        x = NumberRange.create([self.domain.x.min(), self.domain.x.max()])
+        y = NumberRange.create([self.domain.y.min(), self.domain.y.max()])
         return Axes(x=x, y=y)
 
     def extrapolated(self, x, y):
